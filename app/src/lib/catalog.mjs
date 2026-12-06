@@ -9,9 +9,29 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CLASSES_DIR = path.resolve(__dirname, '../../../data/classes');
-const ANALYSIS_PATH = path.resolve(__dirname, '../../../analysis/output/analysis.json');
+// Locate the repo root by walking up to the first directory that holds
+// data/classes. A fixed '../../../' from this file breaks once the bundler
+// moves the built chunk to a different depth (it did in Astro 7), so search
+// upward from both this module and the working directory (app/ for every
+// npm script and the Netlify build).
+function findRepoRoot() {
+  const starts = [path.dirname(fileURLToPath(import.meta.url)), process.cwd()];
+  for (const start of starts) {
+    let dir = start;
+    while (true) {
+      if (fs.existsSync(path.join(dir, 'data', 'classes'))) return dir;
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  console.warn('[catalog] data/classes not found above this module or the working directory');
+  return path.resolve(process.cwd(), '..');
+}
+
+const REPO_ROOT = findRepoRoot();
+const CLASSES_DIR = path.join(REPO_ROOT, 'data', 'classes');
+const ANALYSIS_PATH = path.join(REPO_ROOT, 'analysis', 'output', 'analysis.json');
 
 // Canonical category order (per docs/webapp.md / product brief).
 // Only categories with at least one entry are ever rendered, but this
